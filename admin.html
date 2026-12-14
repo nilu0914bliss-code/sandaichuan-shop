@@ -1934,17 +1934,12 @@ const shipDeadline = o=>{ if(!(o.createdAt && o.createdAt.toDate)) return null; 
 /* 宅配通路：分頁與統計改用出貨語意（待出貨／已出貨），並隱藏「預購單」分頁 */
 function relabelForShop(){
   const dv = isDeliveryShop();
-  const map = dv? {today:"待出貨", done:"已出貨", cancelled:"已取消", all:"全部"}
+  const map = dv? {today:"待出貨", pre:"已出貨", done:"已完成", cancelled:"已取消", all:"全部"}
                : {today:"待處理", pre:"預購單", done:"已結帳", cancelled:"已取消", all:"全部"};
   document.querySelectorAll('.tab[data-st]').forEach(b=>{
-    if(b.dataset.st==="pre") b.style.display = dv? "none" : "";
+    if(b.dataset.st==="pre") b.style.display = "";
     if(map[b.dataset.st]) b.textContent = map[b.dataset.st];
   });
-  if(dv && stF==="pre"){
-    stF = "today";
-    document.querySelectorAll('.tab[data-st]').forEach(b=>b.classList.toggle("on", b.dataset.st==="today"));
-    updateTodayActions();
-  }
   const g = $("ship-guide"); if(g) g.style.display = dv? "" : "none";
   const l1 = $("st-todo-lb"), l2 = $("st-wait-lb");
   if(l1) l1.textContent = dv? "待出貨" : "待處理";
@@ -2588,6 +2583,18 @@ function fillShipSender(){
   const m = {"sg-sname":s.name, "sg-sphone":s.phone, "sg-semail":s.email, "sg-ssid":s.sid};
   for(const k in m){ const el = $(k); if(el && !el.value) el.value = m[k]||""; }
 }
+window.completeDelivery = async id=>{
+  const o = ORDERS.find(x=>x.docId===id)||{};
+  if(!confirm("確認客人已取貨？訂單 " + (o.orderNo||"") + " 會移到「已完成」。")) return;
+  try{ await updateDoc(doc(db,"orders",id), {status:"picked_up", completedAt:serverTimestamp()}); toast("已標記完成"); }
+  catch(e){ console.error(e); toast("儲存失敗"); }
+};
+window.unshipOrder = async id=>{
+  const o = ORDERS.find(x=>x.docId===id)||{};
+  if(!confirm("撤銷出貨？訂單 " + (o.orderNo||"") + " 會退回「待出貨」（按錯或單號填錯時用）。")) return;
+  try{ await updateDoc(doc(db,"orders",id), {status:"paid", track:""}); toast("已退回待出貨"); }
+  catch(e){ console.error(e); toast("儲存失敗"); }
+};
 window.trackShip = id=>{
   const o = ORDERS.find(x=>x.docId===id) || {};
   const t = o.track || "";
@@ -2689,7 +2696,7 @@ function renderOrders(){
   relabelForShop();
   if(isDeliveryShop()){
     $("st-todo").textContent = activeM.length;                      /* 待出貨 */
-    $("st-wait").textContent = MINE.filter(o=>isDone(o)).length;    /* 已出貨 */
+    $("st-wait").textContent = MINE.filter(o=>o.status==="shipped").length;    /* 已出貨(在途) */
   }else{
     $("st-todo").textContent = activeM.filter(o=>o.type==="pickup"&&o.pickup&&o.pickup.date<=tISO0).length;
     $("st-wait").textContent = activeM.filter(o=>!(o.type==="pickup"&&o.pickup&&o.pickup.date<=tISO0)).length;
@@ -2705,7 +2712,7 @@ function renderOrders(){
     // 預購單：只有「未來日期」的自取、以及所有宅配（今天以前的都改進今日待處理）
     const isPre = active && !isTodayOrder;
     const stOK = isDeliveryShop()
-      ? (stF==="all" || (stF==="today"&&active) || (stF==="done"&&isDone(o)) || (stF==="cancelled"&&isCancelled(o)))
+      ? (stF==="all" || (stF==="today"&&active) || (stF==="pre"&&o.status==="shipped") || (stF==="done"&&o.status==="picked_up") || (stF==="cancelled"&&isCancelled(o)))
       : (stF==="all" || (stF==="today"&&isTodayOrder) || (stF==="pre"&&isPre)
       || (stF==="done"&&isDone(o)) || (stF==="cancelled"&&isCancelled(o)));
     return stOK;
@@ -2765,7 +2772,7 @@ function renderOrders(){
         ${o.status==="pending_payment"
           ? `<div class="o-line" style="color:var(--ink-soft);">等待客人完成線上付款（金流開通後自動更新）</div>`
           : isDone(o)
-            ? `<div class="done-info">${o.status==="shipped"? "已出貨 · 宅配單號 "+(o.track||"")+' <button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;margin-left:8px;" onclick="trackShip(\''+id+'\')">查貨態</button>' : "已取貨完成"+(o.payMethod==="cash"?" · 現金收訖":"")}</div>`
+            ? `<div class="done-info">${o.status==="shipped"? "已出貨 · 宅配單號 "+(o.track||"")+' <button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;margin-left:8px;" onclick="trackShip(\''+id+'\')">查貨態</button>' : "已取貨完成"+(o.payMethod==="cash"?" · 現金收訖":"")}</div>${(o.type!=="pickup"&&o.status==="shipped")? `<div style="display:flex;gap:8px;margin-top:8px;"><button class="btn" style="flex:1;background:#fff;border:1px solid var(--green);color:var(--green);padding:9px 0;" onclick="completeDelivery('${id}')">標記完成（客人已取貨）</button><button class="btn" style="flex:1;background:#fff;border:1px solid var(--ink-soft);color:var(--ink-soft);padding:9px 0;" onclick="unshipOrder('${id}')">撤銷出貨</button></div>` : ""}`
             : (o.type==="delivery"
               ? `<div class="track"><input id="trk-${id}" placeholder="${o.shipMode==='home'? '輸入宅配單號' : '輸入 7-11 冷凍交貨便單號'}"><button class="btn btn-w" onclick="shipOrder('${id}')">標記出貨</button></div>
                  <div class="hint">${o.shipMode==='home'? '寄出冷凍宅配後，把單號填回這裡' : '到 7-11 系統建立冷凍寄件後，把單號填回這裡'}</div>`
