@@ -2264,7 +2264,7 @@ function renderTicketImage(d){
       const ad = String(d.address||"");
       for(let k=0;k<ad.length;k+=14){ left(ad.slice(k,k+14), F_BODY); y += 38; }
     } else {
-      left("7-11 " + ((d.store&&d.store.city)||"") + " " + ((d.store&&d.store.name)||""), F_TIME);
+      left("7-11 " + ((d.store&&d.store.city)||"") + ((d.store&&d.store.dist)||"") + " " + ((d.store&&d.store.name)||""), F_TIME);
       y += 44;
     }
   }
@@ -2640,7 +2640,7 @@ function renderOrders(){
         </div>
         <div class="o-sec">加料（整單）</div><div class="o-line">${o.sauce? esc(o.sauce) : "—"}</div>
         <div class="o-sec">${isPk?"取貨資訊":"收件資訊"}</div>
-        <div class="o-line"><b>${o.name||""}</b>　${o.phone||""}<br>${isPk? (o.pickup? o.pickup.market+"市場 · "+(o.pickup.date||"")+" "+(o.pickup.slot||"") : "—") : (o.shipMode==="home"? "宅配到府 · "+esc(o.address||"—") : (o.store? "7-11 "+o.store.city+"・"+o.store.name : "—"))}</div>
+        <div class="o-line"><b>${o.name||""}</b>　${o.phone||""}<br>${isPk? (o.pickup? o.pickup.market+"市場 · "+(o.pickup.date||"")+" "+(o.pickup.slot||"") : "—") : (o.shipMode==="home"? "宅配到府 · "+esc(o.address||"—") : (o.store? "7-11 "+o.store.city+(o.store.dist||"")+"・"+o.store.name : "—"))}</div>
         ${o.note? `<div class="o-sec">備註</div><div class="o-line">${o.note}</div>`:""}
         <div class="o-sec">目前狀態</div><div class="o-line">${st[0]}</div>
         <div style="display:flex;gap:8px;margin-top:8px;">
