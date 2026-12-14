@@ -284,6 +284,7 @@
     <button class="mtab" id="mt-menu">菜單</button>
     <button class="mtab" id="mt-set">設定</button>
     <button class="mtab" id="mt-member">會員資訊</button>
+    <button class="mtab" id="mt-report">報表</button>
   </div>
 
   <div class="view show" id="v-orders">
@@ -298,6 +299,13 @@
       <button class="tab" data-st="done">已結帳</button>
       <button class="tab" data-st="cancelled">已取消</button>
       <button class="tab" data-st="all">全部</button>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 14px 0;font-size:13px;color:var(--ink-soft);">
+      <span>日期篩選</span>
+      <input type="date" id="od-from" onchange="renderOrders()" style="padding:5px 8px;border:1px solid var(--line);border-radius:4px;font-family:inherit;font-size:13px;">
+      <span>～</span>
+      <input type="date" id="od-to" onchange="renderOrders()" style="padding:5px 8px;border:1px solid var(--line);border-radius:4px;font-family:inherit;font-size:13px;">
+      <button class="btn" style="display:inline-block;width:auto;padding:4px 12px;font-size:12.5px;" onclick="clearOrderDates()">清除</button>
     </div>
     <div id="ship-guide" style="display:none;margin:12px 14px 0;">
       <div class="scard">
@@ -344,6 +352,29 @@
     <div class="list" id="list"><div class="empty">載入中…</div></div>
   </div>
 
+  <div class="view" id="v-report">
+    <div class="m-wrap">
+      <div class="scard">
+        <div class="scard-h"><i class="ic">📊</i><div class="t">營業報表</div></div>
+        <div style="padding:0 14px 14px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            <button class="tab on" data-rp="today">今天</button>
+            <button class="tab" data-rp="yesterday">昨天</button>
+            <button class="tab" data-rp="7d">近7天</button>
+            <button class="tab" data-rp="month">本月</button>
+            <button class="tab" data-rp="custom">自訂</button>
+          </div>
+          <div id="rp-custom" style="display:none;margin-bottom:10px;font-size:13.5px;">
+            <input type="date" id="rp-from" style="padding:5px 8px;border:1px solid var(--line);border-radius:4px;font-family:inherit;"> ～
+            <input type="date" id="rp-to" style="padding:5px 8px;border:1px solid var(--line);border-radius:4px;font-family:inherit;">
+            <button class="btn" style="display:inline-block;width:auto;padding:5px 14px;font-size:13px;" onclick="renderReport()">查詢</button>
+          </div>
+          <label style="font-size:13.5px;"><input type="checkbox" id="rp-all" onchange="renderReport()"> 看全部通路（不勾＝只看目前通路）</label>
+        </div>
+      </div>
+      <div id="rp-out"></div>
+    </div>
+  </div>
   <div class="view" id="v-set">
     <div class="m-wrap">
       <div class="ch-note" id="set-note"></div>
@@ -972,14 +1003,68 @@ $("mt-orders").onclick = ()=>setView("orders");
 $("mt-menu").onclick = ()=>setView("menu");
 $("mt-set").onclick = ()=>setView("set");
 $("mt-member").onclick = ()=>setView("member");
+$("mt-report").onclick = ()=>setView("report");
 function setView(v){
-  ["orders","menu","set","member"].forEach(x=>{
+  ["orders","menu","set","member","report"].forEach(x=>{
     $("v-"+x).classList.toggle("show", x===v);
     $("mt-"+x).classList.toggle("on", x===v);
   });
   window.scrollTo(0,0);
   if(v==="member" && !MEMBERS_OK) loadMembers().then(()=>{});
+  if(v==="report") renderReport();
 }
+
+/* ══ 營業報表 ══ */
+let RP_MODE = "today";
+document.querySelectorAll('[data-rp]').forEach(b=>b.onclick = ()=>{
+  RP_MODE = b.dataset.rp;
+  document.querySelectorAll('[data-rp]').forEach(x=>x.classList.toggle("on", x===b));
+  $("rp-custom").style.display = RP_MODE==="custom"? "block":"none";
+  if(RP_MODE!=="custom") renderReport();
+});
+function rpRange(){
+  const t = new Date(); const d0 = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  if(RP_MODE==="today") return [d0, null];
+  if(RP_MODE==="yesterday") return [new Date(d0.getTime()-86400000), d0];
+  if(RP_MODE==="7d") return [new Date(d0.getTime()-6*86400000), null];
+  if(RP_MODE==="month") return [new Date(t.getFullYear(), t.getMonth(), 1), null];
+  const f = $("rp-from").value, g = $("rp-to").value;
+  return [f? new Date(f+"T00:00:00") : d0, g? new Date(new Date(g+"T00:00:00").getTime()+86400000) : null];
+}
+window.renderReport = ()=>{
+  const out = $("rp-out"); if(!out) return;
+  const [from, to] = rpRange();
+  const allCh = $("rp-all").checked;
+  const rows = ORDERS.filter(o=>{
+    if(!allCh && !inMyShop(o)) return false;
+    if(!(o.createdAt && o.createdAt.toDate)) return false;
+    const d = o.createdAt.toDate();
+    return d >= from && (!to || d < to);
+  });
+  const fm = n=>"NT$ " + (n||0).toLocaleString();
+  const revOrders = rows.filter(o=>["paid","shipped","picked_up"].includes(o.status));
+  const rev = revOrders.reduce((s,o)=>s+(o.total||0), 0);
+  const cashWait = rows.filter(o=>o.status==="confirmed_cash").reduce((s,o)=>s+(o.total||0), 0);
+  const cancelN = rows.filter(o=>isCancelled(o)).length;
+  const stCnt = {}; rows.forEach(o=>{ stCnt[o.status] = (stCnt[o.status]||0)+1; });
+  const byDay = {}; revOrders.forEach(o=>{ const k = isoLocalDate(o.createdAt.toDate());
+    byDay[k] = byDay[k] || {n:0,v:0}; byDay[k].n++; byDay[k].v += (o.total||0); });
+  const itemCnt = {}; revOrders.forEach(o=>(o.items||[]).forEach(x=>{ itemCnt[x.name]=(itemCnt[x.name]||0)+(x.qty||0); }));
+  const top = Object.entries(itemCnt).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  out.innerHTML = `
+    <div class="stats">
+      <div class="stat"><div class="num" style="font-size:19px;">${fm(rev)}</div><div class="lb">營收（已付款/完成）</div></div>
+      <div class="stat"><div class="num">${revOrders.length}</div><div class="lb">有效訂單</div></div>
+      <div class="stat"><div class="num">${cancelN}</div><div class="lb">已取消</div></div>
+    </div>
+    ${cashWait? `<div class="scard"><div style="padding:12px 14px;font-size:13.5px;">另有<b>現金待收 ${fm(cashWait)}</b>（自取現金單，客人取貨付現後才算營收）</div></div>`:""}
+    <div class="scard"><div class="scard-h"><i class="ic">🧾</i><div class="t">各狀態訂單數</div></div>
+      <div style="padding:0 14px 14px;font-size:13.5px;line-height:2.2;">${Object.keys(stCnt).map(k=>`${(ST_LABEL[k]||[k])[0]}：<b>${stCnt[k]}</b>`).join("　")||"此期間沒有訂單"}</div></div>
+    <div class="scard"><div class="scard-h"><i class="ic">📅</i><div class="t">每日營收</div></div>
+      <div style="padding:0 14px 14px;font-size:13.5px;line-height:2.2;">${Object.keys(byDay).sort().reverse().map(k=>`<div style="display:flex;justify-content:space-between;"><span>${k}（${byDay[k].n} 單）</span><b>${fm(byDay[k].v)}</b></div>`).join("")||"此期間沒有營收"}</div></div>
+    <div class="scard"><div class="scard-h"><i class="ic">🥇</i><div class="t">商品銷量排行</div></div>
+      <div style="padding:0 14px 14px;font-size:13.5px;line-height:2.2;">${top.map((x,i)=>`<div style="display:flex;justify-content:space-between;"><span>${i+1}. ${x[0]}</span><b>× ${x[1]}</b></div>`).join("")||"—"}</div></div>`;
+};
 
 /* ══ 會員資訊分頁 ══ */
 let MB_CUR = null;
@@ -1907,6 +1992,7 @@ window.pickShop = k=>{
   renderMenu(); renderSettings(); renderOff(); renderAnnPhoto();
   renderCpCh(); loadCoupons();
   renderOrders();
+  if($("v-report") && $("v-report").classList.contains("show")) renderReport();
   toast("已切換至「" + c.n + "」");
 };
 function syncShopBar(){
@@ -2040,6 +2126,7 @@ function startData(){
   if(started) return; started = true;
   onSnapshot(query(collection(db,"orders"), orderBy("createdAt","desc")), snap=>{
     onOrders(snap.docs.map(d=>({docId:d.id, ...d.data()})));
+    if($("v-report") && $("v-report").classList.contains("show")) renderReport();
   }, err=>{
     console.error("讀取訂單失敗", err);
     const who = (auth.currentUser && auth.currentUser.email) || "（未登入）";
@@ -2583,6 +2670,8 @@ function fillShipSender(){
   const m = {"sg-sname":s.name, "sg-sphone":s.phone, "sg-semail":s.email, "sg-ssid":s.sid};
   for(const k in m){ const el = $(k); if(el && !el.value) el.value = m[k]||""; }
 }
+window.clearOrderDates = ()=>{ $("od-from").value=""; $("od-to").value=""; renderOrders(); };
+window.renderOrders = renderOrders;
 window.completeDelivery = async id=>{
   const o = ORDERS.find(x=>x.docId===id)||{};
   if(!confirm("確認客人已取貨？訂單 " + (o.orderNo||"") + " 會移到「已完成」。")) return;
@@ -2704,8 +2793,15 @@ function renderOrders(){
   const tISO = todayStr();
   $("st-today").textContent = MINE.filter(o=>o.createdAt && o.createdAt.toDate && isoLocalDate(o.createdAt.toDate())===tISO).length;
 
+  const odF = ($("od-from")||{}).value || "", odT = ($("od-to")||{}).value || "";
   const show = MINE.map(o=>({o})).filter(({o})=>{
     const t = todayStr();
+    if(odF || odT){
+      if(!(o.createdAt && o.createdAt.toDate)) return false;
+      const dk = isoLocalDate(o.createdAt.toDate());
+      if(odF && dk < odF) return false;
+      if(odT && dk > odT) return false;
+    }
     const active = !isDone(o) && !isCancelled(o);
     // 今日待處理：自取且取貨日「今天(含)以前」（含昨天以前逾期未結的）。宅配一律進預購單（待出貨）。
     const isTodayOrder = active && o.type==="pickup" && o.pickup && o.pickup.date <= t;
