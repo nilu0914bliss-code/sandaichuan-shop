@@ -288,8 +288,8 @@
 
   <div class="view show" id="v-orders">
     <div class="stats">
-      <div class="stat"><div class="num" id="st-todo">0</div><div class="lb">待處理</div></div>
-      <div class="stat"><div class="num" id="st-wait">0</div><div class="lb">預購單</div></div>
+      <div class="stat"><div class="num" id="st-todo">0</div><div class="lb" id="st-todo-lb">待處理</div></div>
+      <div class="stat"><div class="num" id="st-wait">0</div><div class="lb" id="st-wait-lb">預購單</div></div>
       <div class="stat"><div class="num" id="st-today">0</div><div class="lb">今日新單</div></div>
     </div>
     <div class="tabs">
@@ -1896,6 +1896,28 @@ const ST_LABEL = {
 const isTodo = o => o.status==="paid" || o.status==="confirmed_cash";
 const isDone = o => o.status==="shipped" || o.status==="picked_up";
 const isCancelled = o => o.status==="cancelled";
+/* ── 宅配通路模式 ── */
+const isDeliveryShop = ()=>{ const c = CH.find(x=>x.k===MY_SHOP); return !!(c && c.type==="delivery"); };
+/* 最晚出貨日＝下單後 3 天（冷凍交貨便繳費期限內要出貨） */
+const shipDeadline = o=>{ if(!(o.createdAt && o.createdAt.toDate)) return null; return new Date(o.createdAt.toDate().getTime() + 3*86400000); };
+/* 宅配通路：分頁與統計改用出貨語意（待出貨／已出貨），並隱藏「預購單」分頁 */
+function relabelForShop(){
+  const dv = isDeliveryShop();
+  const map = dv? {today:"待出貨", done:"已出貨", cancelled:"已取消", all:"全部"}
+               : {today:"待處理", pre:"預購單", done:"已結帳", cancelled:"已取消", all:"全部"};
+  document.querySelectorAll('.tab[data-st]').forEach(b=>{
+    if(b.dataset.st==="pre") b.style.display = dv? "none" : "";
+    if(map[b.dataset.st]) b.textContent = map[b.dataset.st];
+  });
+  if(dv && stF==="pre"){
+    stF = "today";
+    document.querySelectorAll('.tab[data-st]').forEach(b=>b.classList.toggle("on", b.dataset.st==="today"));
+    updateTodayActions();
+  }
+  const l1 = $("st-todo-lb"), l2 = $("st-wait-lb");
+  if(l1) l1.textContent = dv? "待出貨" : "待處理";
+  if(l2) l2.textContent = dv? "已出貨" : "預購單";
+}
 /* 用「本地日期」而非 UTC。原本 toISOString() 會轉成 UTC，台灣 UTC+8，
    早上 8 點前會算成前一天，導致今天取貨的單被誤判為預購、也不自動列印。 */
 const isoLocalDate = d => d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
@@ -2029,7 +2051,7 @@ document.querySelectorAll(".tab[data-st]").forEach(b=>b.onclick=()=>{
    其他分頁（預購單、已結帳等）隱藏，避免在預購單頁誤印還沒到取貨日的單。 */
 function updateTodayActions(){
   const bar = document.getElementById("today-actions");
-  if(bar) bar.style.display = (stF === "today") ? "flex" : "none";
+  if(bar) bar.style.display = (stF === "today" && !isDeliveryShop()) ? "flex" : "none";
 }
 
 /* ══ 列印（Android + RawBT，圖片列印） ══ */
@@ -2515,6 +2537,15 @@ window.printToday = ()=>{
     toast("已改用逐張送出 " + list.length + " 張");
   }
 };
+window.cpShip = (id, kind)=>{
+  const o = ORDERS.find(x=>x.docId===id) || {};
+  const s = o.store || {};
+  const map = { name: o.name||"", phone: o.phone||"", sid: s.sid||"", addr: o.address||"",
+    all: (o.name||"") + "\n" + (o.phone||"") + "\n" + (o.shipMode==="home" ? (o.address||"") : ((s.sid||"") + " " + (s.name||""))) };
+  const t = map[kind] || "";
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(()=>toast("已複製：" + (t.length>18? t.slice(0,18)+"…" : t))).catch(()=>prompt("請手動複製", t)); }
+  else prompt("請手動複製", t);
+};
 window.cancelOrder = async id=>{
   const o = ORDERS.find(x=>x.docId===id) || {};
   if(!confirm("確定取消訂單 " + (o.orderNo||"") + " ？取消後會移到「已取消」，不可復原。")) return;
@@ -2590,8 +2621,14 @@ function renderOrders(){
   const tISO0 = todayStr();
   const MINE = ORDERS.filter(inMyShop);
   const activeM = MINE.filter(o=>!isDone(o)&&!isCancelled(o));
-  $("st-todo").textContent = activeM.filter(o=>o.type==="pickup"&&o.pickup&&o.pickup.date<=tISO0).length;
-  $("st-wait").textContent = activeM.filter(o=>!(o.type==="pickup"&&o.pickup&&o.pickup.date<=tISO0)).length;
+  relabelForShop();
+  if(isDeliveryShop()){
+    $("st-todo").textContent = activeM.length;                      /* 待出貨 */
+    $("st-wait").textContent = MINE.filter(o=>isDone(o)).length;    /* 已出貨 */
+  }else{
+    $("st-todo").textContent = activeM.filter(o=>o.type==="pickup"&&o.pickup&&o.pickup.date<=tISO0).length;
+    $("st-wait").textContent = activeM.filter(o=>!(o.type==="pickup"&&o.pickup&&o.pickup.date<=tISO0)).length;
+  }
   const tISO = todayStr();
   $("st-today").textContent = MINE.filter(o=>o.createdAt && o.createdAt.toDate && isoLocalDate(o.createdAt.toDate())===tISO).length;
 
@@ -2602,8 +2639,10 @@ function renderOrders(){
     const isTodayOrder = active && o.type==="pickup" && o.pickup && o.pickup.date <= t;
     // 預購單：只有「未來日期」的自取、以及所有宅配（今天以前的都改進今日待處理）
     const isPre = active && !isTodayOrder;
-    const stOK = stF==="all" || (stF==="today"&&isTodayOrder) || (stF==="pre"&&isPre)
-      || (stF==="done"&&isDone(o)) || (stF==="cancelled"&&isCancelled(o));
+    const stOK = isDeliveryShop()
+      ? (stF==="all" || (stF==="today"&&active) || (stF==="done"&&isDone(o)) || (stF==="cancelled"&&isCancelled(o)))
+      : (stF==="all" || (stF==="today"&&isTodayOrder) || (stF==="pre"&&isPre)
+      || (stF==="done"&&isDone(o)) || (stF==="cancelled"&&isCancelled(o)));
     return stOK;
   });
   if(!show.length){
@@ -2624,7 +2663,7 @@ function renderOrders(){
         </div>
         <div class="fill"></div>
         <span class="badge ${isPk?"type-p":"type-d"}">${isPk?"自取":"宅配"}</span>
-        ${isPk? (pkOverdue? `<span class="badge" style="background:#C8351F;color:#fff;">逾期</span>` : `<span class="badge ${pkToday?"today":"pre"}">${pkToday?"今日單":"預購單"}</span>`):""}
+        ${isPk? (pkOverdue? `<span class="badge" style="background:#C8351F;color:#fff;">逾期</span>` : `<span class="badge ${pkToday?"today":"pre"}">${pkToday?"今日單":"預購單"}</span>`) : (()=>{ const dl = (o.status==="paid")? shipDeadline(o) : null; if(!dl) return ""; const ds = (dl.getMonth()+1)+"/"+dl.getDate(); return todayStr()>isoLocalDate(dl)? `<span class="badge" style="background:#C8351F;color:#fff;">出貨逾期</span>` : `<span class="badge pre">最晚出貨 ${ds}</span>`; })()}
         <span class="badge ${st[1]}">${st[0]}</span>
       </div>
       <div class="o-body">
@@ -2641,6 +2680,15 @@ function renderOrders(){
         <div class="o-sec">加料（整單）</div><div class="o-line">${o.sauce? esc(o.sauce) : "—"}</div>
         <div class="o-sec">${isPk?"取貨資訊":"收件資訊"}</div>
         <div class="o-line"><b>${o.name||""}</b>　${o.phone||""}<br>${isPk? (o.pickup? o.pickup.market+"市場 · "+(o.pickup.date||"")+" "+(o.pickup.slot||"") : "—") : (o.shipMode==="home"? "宅配到府 · "+esc(o.address||"—") : (o.store? "7-11 "+o.store.city+(o.store.dist||"")+"・"+o.store.name+(o.store.sid? "（店號 "+o.store.sid+"）":"") : "—"))}</div>
+        ${!isPk? `<div class="o-sec">出貨專區（7-11 冷凍交貨便）</div>
+        <div class="o-line" style="line-height:2.1;">
+          取件人：<b>${o.name||"—"}</b>　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpShip('${id}','name')">複製</button><br>
+          手機：<b>${o.phone||"—"}</b>　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpShip('${id}','phone')">複製</button><br>
+          ${o.shipMode==="home"
+            ? `地址：<b>${esc(o.address||"—")}</b>　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpShip('${id}','addr')">複製</button>`
+            : `門市店號：<b>${(o.store&&o.store.sid)||"—"}</b>（${(o.store&&o.store.name)||"未選"}門市）　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpShip('${id}','sid')">複製店號</button>`}<br>
+          <button class="btn" style="display:inline-block;width:auto;padding:3px 14px;font-size:12.5px;" onclick="cpShip('${id}','all')">一鍵複製全部</button>
+        </div>`:""}
         ${o.note? `<div class="o-sec">備註</div><div class="o-line">${o.note}</div>`:""}
         <div class="o-sec">目前狀態</div><div class="o-line">${st[0]}</div>
         <div style="display:flex;gap:8px;margin-top:8px;">
