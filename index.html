@@ -417,7 +417,7 @@
     </div>
 
     <div class="f-sec">訂 購 人</div>
-    <div class="field"><label>姓名 *</label><input id="f-name" placeholder="王小明"></div>
+    <div class="field"><label id="f-name-label">姓名 *</label><input id="f-name" placeholder="王小明"></div>
     <div class="field"><label>手機 *</label><input id="f-phone" type="tel" placeholder="0912-345-678"></div>
     <div class="field" id="email-field"><label>Email</label><input id="f-email" type="email" placeholder="付款收據寄送用（選填）"></div>
 
@@ -1128,6 +1128,7 @@ function applyShopUI(){
   if(ic) ic.textContent = c.i;
   if(n) n.textContent = c.n;
   if(d) d.textContent = c.type==="pickup"? "市場自取・免運費" : shipModeLabel();
+  const nl=$("f-name-label"); if(nl) nl.textContent = c.type==="delivery" ? "取件人姓名（請填證件中文姓名）*" : "姓名 *";
   const sh=$("ship-hint"); if(sh && c.type==="delivery"){ const r=shipRule(); sh.textContent = "訂單於付款後 2～3 天內寄出，單號會更新於「會員中心」。冷凍運費 NT$ " + r.fee + (r.freeAt>0 ? "、滿 NT$ " + r.freeAt + " 免運" : ""); }
   $("ship-fields").style.display = c.type==="delivery"?"block":"none";
   if(c.type==="delivery") setShipMode(shipMode);
@@ -1283,6 +1284,7 @@ async function pay(){
     if(!$("f-pdate").value) need.push(["f-pdate","請選擇取貨日期"]);
     if(!$("f-ptime").value) need.push(["f-ptime","請選擇取貨時段"]);
   } else {
+    if(!/^[\u4e00-\u9fff\u00b7\u2027]{2,10}$/.test($("f-name").value.trim())) need.push(["f-name","宅配取件需核對證件，請填寫證件上的中文姓名"]);
     if(shipModesOn().length===0){
       need.push(["f-name","此通路目前暫停配送，暫時無法下單"]);
     } else if(shipMode==="home"){
