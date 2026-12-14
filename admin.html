@@ -299,6 +299,27 @@
       <button class="tab" data-st="cancelled">已取消</button>
       <button class="tab" data-st="all">全部</button>
     </div>
+    <div id="ship-guide" style="display:none;margin:12px 14px 0;">
+      <div class="scard">
+        <div class="scard-h" onclick="toggleShipGuide()"><i class="ic">📖</i><div class="t">宅配出貨流程說明</div><span id="sg-arr" style="font-size:12.5px;color:var(--ink-soft);">▾ 點開</span></div>
+        <div id="ship-guide-body" style="display:none;padding:0 16px 16px;font-size:13.5px;line-height:2.05;color:var(--ink);">
+          <b style="color:var(--wine);">出貨前檢查</b><br>
+          ・商品先冷凍<b>預冷 12 小時以上</b>；單一包裹 <b>≤10 公斤</b>；內容物效期需<b>大於 1 個月</b>；用紙箱包裝（不能用保麗龍）<br>
+          ・每天先看「待出貨」分頁，優先處理「最晚出貨」快到期或紅色「出貨逾期」的單<br>
+          <b style="color:var(--wine);">出貨步驟</b><br>
+          1. 點開訂單 →「出貨專區」用「複製」鈕逐格複製：取件人／手機／門市店號<br>
+          2. 到 <a href="https://myship.7-11.com.tw/" target="_blank" style="color:var(--blue);font-weight:700;">7-ELEVEN 交貨便網站</a> 建立「<b>冷凍交貨便</b>」寄件單（一次一張），把資料貼上<br>
+          3. 列印寄件單（在家印，或存 PDF 到超商印）<br>
+          4. 帶貨＋寄件單到 7-11 門市寄件（透明單袋免費向門市索取），拿到<b>交貨便單號</b><br>
+          5. 回到這筆訂單最下面輸入單號 → 按「<b>標記出貨</b>」（單子會自動移到「已出貨」）<br>
+          <b style="color:var(--wine);">查貨態／確認取貨</b><br>
+          ・已出貨的訂單上按「<b>查貨態</b>」：自動複製單號並開啟 7-11 查詢頁，貼上就能查<br>
+          ・狀態「<b>已取件</b>」＝客人領到了。包裹到店 7-11 會發簡訊通知客人；冷凍包裹保管期短（約 4～7 天，依 7-11 規定），到店 2～3 天沒領請打電話提醒，被退回會多付逆物流費<br>
+          <b style="color:var(--wine);">取消／退款</b><br>
+          ・這裡按「取消訂單」只是歸檔，<b>錢要到藍新後台退</b>：交易管理 → 信用卡交易查詢 → 找到該筆 → 退款。錢退回客人原卡，入帳約幾個工作天～兩週（依發卡銀行）
+        </div>
+      </div>
+    </div>
 
     <div id="today-actions" style="display:flex;gap:8px;align-items:center;padding:12px 16px 0;">
       <button class="btn btn-w" style="flex:1;" onclick="printToday()">列印今日自取單</button>
@@ -1914,6 +1935,7 @@ function relabelForShop(){
     document.querySelectorAll('.tab[data-st]').forEach(b=>b.classList.toggle("on", b.dataset.st==="today"));
     updateTodayActions();
   }
+  const g = $("ship-guide"); if(g) g.style.display = dv? "" : "none";
   const l1 = $("st-todo-lb"), l2 = $("st-wait-lb");
   if(l1) l1.textContent = dv? "待出貨" : "待處理";
   if(l2) l2.textContent = dv? "已出貨" : "預購單";
@@ -2537,6 +2559,20 @@ window.printToday = ()=>{
     toast("已改用逐張送出 " + list.length + " 張");
   }
 };
+window.trackShip = id=>{
+  const o = ORDERS.find(x=>x.docId===id) || {};
+  const t = o.track || "";
+  const go = ()=>window.open("https://eservice.7-11.com.tw/e-tracking/search.aspx","_blank");
+  if(t && navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>{ toast("已複製單號 "+t+"，到查詢頁貼上即可"); go(); }).catch(()=>{ prompt("交貨便單號（請自行複製）", t); go(); });
+  } else { if(t) prompt("交貨便單號（請自行複製）", t); go(); }
+};
+window.toggleShipGuide = ()=>{
+  const b = $("ship-guide-body"), a = $("sg-arr");
+  const open = b.style.display==="none";
+  b.style.display = open? "block":"none";
+  if(a) a.textContent = open? "▴ 收合":"▾ 點開";
+};
 window.cpShip = (id, kind)=>{
   const o = ORDERS.find(x=>x.docId===id) || {};
   const s = o.store || {};
@@ -2699,7 +2735,7 @@ function renderOrders(){
         ${o.status==="pending_payment"
           ? `<div class="o-line" style="color:var(--ink-soft);">等待客人完成線上付款（金流開通後自動更新）</div>`
           : isDone(o)
-            ? `<div class="done-info">${o.status==="shipped"? "已出貨 · 宅配單號 "+(o.track||"") : "已取貨完成"+(o.payMethod==="cash"?" · 現金收訖":"")}</div>`
+            ? `<div class="done-info">${o.status==="shipped"? "已出貨 · 宅配單號 "+(o.track||"")+' <button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;margin-left:8px;" onclick="trackShip(\''+id+'\')">查貨態</button>' : "已取貨完成"+(o.payMethod==="cash"?" · 現金收訖":"")}</div>`
             : (o.type==="delivery"
               ? `<div class="track"><input id="trk-${id}" placeholder="${o.shipMode==='home'? '輸入宅配單號' : '輸入 7-11 冷凍交貨便單號'}"><button class="btn btn-w" onclick="shipOrder('${id}')">標記出貨</button></div>
                  <div class="hint">${o.shipMode==='home'? '寄出冷凍宅配後，把單號填回這裡' : '到 7-11 系統建立冷凍寄件後，把單號填回這裡'}</div>`
