@@ -430,7 +430,7 @@
     </div>
     </div>
     <div id="smode-off" class="hint" style="display:none;color:#C8351F;font-weight:700;margin:8px 0;">此通路目前暫停配送，暫時無法下單，請稍後再試或聯繫店家。</div>
-    <div class="hint" style="margin:6px 0 10px;">訂單於付款後 2～3 天內寄出，單號會更新於「會員中心」。冷凍運費 NT$ 160、滿 NT$ 1,000 免運（暫定，依店家確認調整）</div>
+    <div class="hint" style="margin:6px 0 10px;" id="ship-hint">訂單於付款後 2～3 天內寄出，單號會更新於「會員中心」。</div>
     <div id="home-fields" style="display:none;">
       <div class="field"><label>收件地址 *</label><input id="f-addr" placeholder="縣市、區、路名、門牌、樓層" autocomplete="street-address">
         <div class="hint">請填完整地址；收件人為上方訂購人，冷凍商品請確認當天有人可收件</div>
@@ -442,10 +442,14 @@
       <select id="f-city" onchange="fillDist()"><option value="">請選擇</option></select>
     </div>
     <div class="field"><label>行政區 *</label>
-      <select id="f-dist"><option value="">請先選縣市</option></select>
+      <select id="f-dist" onchange="fillStores()"><option value="">請先選縣市</option></select>
     </div>
-    <div class="field"><label>7-11 門市名稱 *</label><input id="f-store" placeholder="例：光復">
-      <div class="hint">取貨門市需支援 7-11 冷凍店到店；若該門市無法收冷凍件，我們會與您聯繫改選門市</div>
+    <div class="field" id="f-store-selwrap"><label>取貨門市 *</label>
+      <select id="f-store-sel" onchange="pickStore()"><option value="">請先選行政區</option></select>
+      <div class="hint">清單只列出有「7-11 冷凍店到店」服務的門市</div>
+    </div>
+    <div class="field" id="f-store-manualwrap" style="display:none;"><label>7-11 門市名稱（手動輸入）*</label><input id="f-store" placeholder="例：光復">
+      <div class="hint">請確認該門市可收冷凍件；若無法收件，我們會與您聯繫改選門市</div>
     </div>
     </div>
     </div>
@@ -1050,6 +1054,60 @@ function fillDist(){
   const o0 = document.createElement("option"); o0.value=""; o0.textContent = city ? "請選擇" : "請先選縣市"; d.appendChild(o0);
   (TW_DIST[city]||[]).forEach(function(n){ const o=document.createElement("option"); o.value=n; o.textContent=n; d.appendChild(o); });
   if(keep && (TW_DIST[city]||[]).indexOf(keep)>=0) d.value = keep;
+  if(typeof fillStores==="function") fillStores();
+}
+window.__STORES = undefined;
+async function loadStores(){
+  if(window.__STORES !== undefined) return window.__STORES;
+  try{
+    const r = await fetch("stores7.json", {cache:"force-cache"});
+    if(!r.ok){ window.__STORES = false; return false; }
+    const j = await r.json(); const all = {};
+    for(const c in j){ const o = {}; for(const d in j[c]){ o[d] = j[c][d] ? j[c][d].split("|").map(function(t){ const p = t.indexOf(" "); return {i:t.slice(0,p), n:t.slice(p+1)}; }) : []; } all[c] = o; }
+    window.__STORES = all;
+  }catch(e){ window.__STORES = false; }
+  return window.__STORES;
+}
+function storeManualMode(on){
+  const sw = $("f-store-selwrap"), mw = $("f-store-manualwrap");
+  if(sw) sw.style.display = on ? "none" : "block";
+  if(mw) mw.style.display = on ? "block" : "none";
+}
+async function fillStores(){
+  const sel = $("f-store-sel"); if(!sel) return;
+  const city = $("f-city") ? $("f-city").value : "";
+  const dist = $("f-dist") ? $("f-dist").value : "";
+  sel.innerHTML = "";
+  const o0 = document.createElement("option"); o0.value = "";
+  if(!dist){ o0.textContent = "請先選行政區"; sel.appendChild(o0); storeManualMode(false); return; }
+  o0.textContent = "載入門市中…"; sel.appendChild(o0);
+  const data = await loadStores();
+  if(($("f-dist")?$("f-dist").value:"") !== dist) return;
+  const list = (data && data[city] && data[city][dist]) || [];
+  sel.innerHTML = "";
+  if(!list.length){ storeManualMode(true); const ox=document.createElement("option"); ox.value="__manual"; ox.textContent="此區無資料，請手動輸入"; sel.appendChild(ox); return; }
+  const oa = document.createElement("option"); oa.value=""; oa.textContent = "請選擇門市（" + list.length + " 間）"; sel.appendChild(oa);
+  list.forEach(function(s){ const o=document.createElement("option"); o.value = s.i + "|" + s.n; o.textContent = s.n + "門市（" + s.i + "）"; sel.appendChild(o); });
+  const om = document.createElement("option"); om.value="__manual"; om.textContent = "找不到我的門市（改用手動輸入）"; sel.appendChild(om);
+  storeManualMode(false);
+  if($("f-store")) $("f-store").value = "";
+}
+function pickStore(){
+  const sel = $("f-store-sel"); if(!sel) return;
+  storeManualMode(sel.value === "__manual");
+}
+function storePick(){
+  const mw = $("f-store-manualwrap");
+  if(mw && mw.style.display !== "none"){
+    const n = $("f-store") ? $("f-store").value.trim() : "";
+    return n ? {name:n, sid:""} : null;
+  }
+  const sel = $("f-store-sel");
+  if(sel && sel.value && sel.value !== "__manual"){
+    const p = sel.value.split("|");
+    return {name: p.slice(1).join("|"), sid: p[0]};
+  }
+  return null;
 }
 fillCity();
 function setShipMode(v){
@@ -1070,6 +1128,7 @@ function applyShopUI(){
   if(ic) ic.textContent = c.i;
   if(n) n.textContent = c.n;
   if(d) d.textContent = c.type==="pickup"? "市場自取・免運費" : shipModeLabel();
+  const sh=$("ship-hint"); if(sh && c.type==="delivery"){ const r=shipRule(); sh.textContent = "訂單於付款後 2～3 天內寄出，單號會更新於「會員中心」。冷凍運費 NT$ " + r.fee + (r.freeAt>0 ? "、滿 NT$ " + r.freeAt + " 免運" : ""); }
   $("ship-fields").style.display = c.type==="delivery"?"block":"none";
   if(c.type==="delivery") setShipMode(shipMode);
   $("pickup-fields").style.display = c.type==="pickup"?"block":"none";
@@ -1231,7 +1290,7 @@ async function pay(){
     } else {
       if(!$("f-city").value) need.push(["f-city","請選擇取貨縣市"]);
       if(!$("f-dist").value) need.push(["f-dist","請選擇行政區"]);
-      if(!$("f-store").value.trim()) need.push(["f-store","請填寫 7-11 門市名稱"]);
+      if(!storePick()) need.push([($("f-store-manualwrap")&&$("f-store-manualwrap").style.display!=="none")?"f-store":"f-store-sel","請選擇取貨門市"]);
     }
   }
   if(need.length){
@@ -1305,7 +1364,7 @@ async function pay(){
   if(shipMethod==="delivery"){
     order.shipMode = shipMode;
     if(shipMode==="home"){ order.address = $("f-addr").value.trim(); }
-    else { order.store = {city:$("f-city").value, dist:$("f-dist").value, name:$("f-store").value.trim()}; }
+    else { const _sp = storePick() || {name:"",sid:""}; order.store = {city:$("f-city").value, dist:$("f-dist").value, name:_sp.name, sid:_sp.sid}; }
   }
   else { order.pickup = {market:$("f-pmarket").value, date:$("f-pdate").value, slot:$("f-ptime").value}; }
 
