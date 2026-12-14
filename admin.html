@@ -306,9 +306,10 @@
           <b style="color:var(--wine);">出貨前檢查</b><br>
           ・商品先冷凍<b>預冷 12 小時以上</b>；單一包裹 <b>≤10 公斤</b>；內容物效期需<b>大於 1 個月</b>；用紙箱包裝（不能用保麗龍）<br>
           ・每天先看「待出貨」分頁，優先處理「最晚出貨」快到期或紅色「出貨逾期」的單<br>
+          ・包裹申報價值（含運費）上限 <b>NT$2,000</b>，超過的大單請拆成兩箱寄<br>
           <b style="color:var(--wine);">出貨步驟</b><br>
           1. 點開訂單 →「出貨專區」用「複製」鈕逐格複製：取件人／手機／門市店號<br>
-          2. 到 <a href="https://myship2.7-11.com.tw/FreezeC2C" target="_blank" style="color:var(--blue);font-weight:700;">7-ELEVEN 冷凍交貨便寄件頁</a>（<b>網頁很慢</b>，白畫面請耐心等 30 秒～1 分鐘再點）→ 點「<b>取貨不付款</b>」的「冷凍寄件」（客人已線上刷卡付款）→ 勾同意 → 我要寄件 → 依序填：包裹價值 → 寄件人 → 取件人（貼上剛複製的資料，一次寄一張單）<br>
+          2. 到 <a href="https://myship2.7-11.com.tw/FreezeC2C" target="_blank" style="color:var(--blue);font-weight:700;">7-ELEVEN 冷凍交貨便寄件頁</a>（<b>網頁很慢</b>，白畫面請耐心等 30 秒～1 分鐘再點）→ 點「<b>取貨不付款</b>」的「冷凍寄件」（客人已線上刷卡付款）→ 勾同意 → 我要寄件 → 依序填：包裹價值 → 寄件人 → 取件人（貼上剛複製的資料，一次寄一張單）。取件人 Email：訂單有就複製、<b>客人沒填就貼店家 Email</b>（只用來通知包裹異常）<br>
           3. 列印寄件單（在家印，或存 PDF 到超商印）<br>
           4. 帶貨＋寄件單到 7-11 門市寄件（透明單袋免費向門市索取），拿到<b>交貨便單號</b><br>
           5. 回到這筆訂單最下面輸入單號 → 按「<b>標記出貨</b>」（單子會自動移到「已出貨」）<br>
@@ -316,7 +317,16 @@
           ・已出貨的訂單上按「<b>查貨態</b>」：自動複製單號並開啟 7-11 查詢頁，貼上就能查<br>
           ・狀態「<b>已取件</b>」＝客人領到了。包裹到店 7-11 會發簡訊通知客人；<b>冷凍包裹到店後 4 天內要領取</b>，逾期退回原寄件門市（還會多付逆物流費），所以到店 1～2 天沒領就打電話提醒客人<br>
           <b style="color:var(--wine);">取消／退款</b><br>
-          ・這裡按「取消訂單」只是歸檔，<b>錢要到藍新後台退</b>：交易管理 → 信用卡交易查詢 → 找到該筆 → 退款。錢退回客人原卡，入帳約幾個工作天～兩週（依發卡銀行）
+          ・這裡按「取消訂單」只是歸檔，<b>錢要到藍新後台退</b>：交易管理 → 信用卡交易查詢 → 找到該筆 → 退款。錢退回客人原卡，入帳約幾個工作天～兩週（依發卡銀行）<br>
+          <b style="color:var(--wine);">我們的寄件人資料（填一次儲存，之後填單直接按複製）</b><br>
+          <div style="line-height:2.4;">
+            寄件人姓名：<input id="sg-sname" style="width:140px;padding:4px 8px;border:1px solid var(--line);border-radius:4px;font-size:13px;font-family:inherit;">　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpSG('sg-sname')">複製</button><br>
+            寄件人手機：<input id="sg-sphone" style="width:140px;padding:4px 8px;border:1px solid var(--line);border-radius:4px;font-size:13px;font-family:inherit;">　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpSG('sg-sphone')">複製</button><br>
+            店家 Email：<input id="sg-semail" style="width:140px;padding:4px 8px;border:1px solid var(--line);border-radius:4px;font-size:13px;font-family:inherit;">　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpSG('sg-semail')">複製</button><br>
+            退貨門市店號：<input id="sg-ssid" style="width:140px;padding:4px 8px;border:1px solid var(--line);border-radius:4px;font-size:13px;font-family:inherit;">　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpSG('sg-ssid')">複製</button><br>
+            <span style="font-size:12px;color:var(--ink-soft);">退貨門市＝包裹逾期沒人領退回的門市，填我們常寄件那家店的店號</span><br>
+            <button class="btn" style="display:inline-block;width:auto;padding:5px 16px;font-size:13px;" onclick="saveShipSender()">💾 儲存寄件人資料</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1504,7 +1514,7 @@ async function loadSettings(){
         s.exists()? s.data() : {});
     }
   }catch(e){ console.error("讀取設定失敗", e); }
-  renderSettings(); renderOff(); renderAnnPhoto(); renderSignupGift(); renderBirthdayGift(); renderShopInfo();
+  renderSettings(); renderOff(); renderAnnPhoto(); renderSignupGift(); renderBirthdayGift(); renderShopInfo(); fillShipSender();
   /* 設定載入完成後補畫菜單，讓分類順序/隱藏在後台也立即套用（修：後台顯示舊順序） */
   if(typeof renderMenu==="function" && Array.isArray(PRODUCTS) && PRODUCTS.length) renderMenu();
 }
@@ -2559,6 +2569,25 @@ window.printToday = ()=>{
     toast("已改用逐張送出 " + list.length + " 張");
   }
 };
+window.cpSG = id=>{
+  const v = ($(id).value||"").trim();
+  if(!v){ toast("這格還沒填，先填好再按儲存"); $(id).focus(); return; }
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(v).then(()=>toast("已複製："+v)).catch(()=>prompt("請手動複製", v)); }
+  else prompt("請手動複製", v);
+};
+window.saveShipSender = async ()=>{
+  const d = { name: $("sg-sname").value.trim(), phone: $("sg-sphone").value.trim(), email: $("sg-semail").value.trim(), sid: $("sg-ssid").value.trim() };
+  try{
+    await setDoc(doc(db,"settings","global"), {shipSender:d}, {merge:true});
+    GLOBAL.shipSender = d;
+    toast("寄件人資料已儲存，大家都看得到");
+  }catch(e){ console.error(e); toast("儲存失敗"); }
+};
+function fillShipSender(){
+  const s = GLOBAL.shipSender; if(!s) return;
+  const m = {"sg-sname":s.name, "sg-sphone":s.phone, "sg-semail":s.email, "sg-ssid":s.sid};
+  for(const k in m){ const el = $(k); if(el && !el.value) el.value = m[k]||""; }
+}
 window.trackShip = id=>{
   const o = ORDERS.find(x=>x.docId===id) || {};
   const t = o.track || "";
@@ -2576,7 +2605,7 @@ window.toggleShipGuide = ()=>{
 window.cpShip = (id, kind)=>{
   const o = ORDERS.find(x=>x.docId===id) || {};
   const s = o.store || {};
-  const map = { name: o.name||"", phone: o.phone||"", sid: s.sid||"", addr: o.address||"",
+  const map = { name: o.name||"", phone: o.phone||"", sid: s.sid||"", addr: o.address||"", email: o.email||"",
     all: (o.name||"") + "\n" + (o.phone||"") + "\n" + (o.shipMode==="home" ? (o.address||"") : ((s.sid||"") + " " + (s.name||""))) };
   const t = map[kind] || "";
   if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(()=>toast("已複製：" + (t.length>18? t.slice(0,18)+"…" : t))).catch(()=>prompt("請手動複製", t)); }
@@ -2720,6 +2749,7 @@ function renderOrders(){
         <div class="o-line" style="line-height:2.1;">
           取件人：<b>${o.name||"—"}</b>　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpShip('${id}','name')">複製</button><br>
           手機：<b>${o.phone||"—"}</b>　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpShip('${id}','phone')">複製</button><br>
+          取件 Email：<b>${o.email||"—（客人沒填，貼店家信箱）"}</b>　${o.email? `<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpShip('${id}','email')">複製</button>`:""}<br>
           ${o.shipMode==="home"
             ? `地址：<b>${esc(o.address||"—")}</b>　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpShip('${id}','addr')">複製</button>`
             : `門市店號：<b>${(o.store&&o.store.sid)||"—"}</b>（${(o.store&&o.store.name)||"未選"}門市）　<button class="btn" style="display:inline-block;width:auto;padding:3px 12px;font-size:12.5px;" onclick="cpShip('${id}','sid')">複製店號</button>`}<br>
